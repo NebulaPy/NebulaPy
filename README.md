@@ -1,4 +1,10 @@
-# NebulaPy
+<p align="center">
+  <img src="assets/nebulapy-banner.png"
+       alt="NebulaPy — Spectral Synthesis & Diagnostics"
+       width="100%">
+</p>
+
+
 
 [![PyPI](https://img.shields.io/pypi/v/NebulaPy.svg)](https://pypi.org/project/NebulaPy/)
 [![Python](https://img.shields.io/pypi/pyversions/NebulaPy.svg)](https://pypi.org/project/NebulaPy/)
