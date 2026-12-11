@@ -89,9 +89,9 @@ class NEMO:
 
             # Initialize an empty list to store microphysics processes
             microphysics = []
-            # Check if the chemistry_code is not 'MPv10'
-            if not chemistry_code == 'MPv10':
-                # Exit with an error if the chemistry_code is not 'MPv10'
+            # NEMO microphysics: chem_code 'NEMO' (PION since 2026-09-30) or
+            # its old name 'MPv10'
+            if chemistry_code not in ('NEMO', 'MPv10'):
                 raise NebulaError(" PION is not running NEMO v1.0; NelubaPy functionality is limited.")
             else:
                 logger.info("Loading chemistry: NEMO microphysics features")
