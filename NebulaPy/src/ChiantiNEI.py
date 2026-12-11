@@ -241,7 +241,8 @@ class level_populations:
     def emissivities(self, wvl_min=None, wvl_max=None, allLines=False):
         """Lines between ``wvl_min`` and ``wvl_max`` (Angstrom).
 
-        Returns a dict: ``wvl``, ``pretty1``, ``pretty2``, ``exc`` and ``rec``
+        Returns a dict: ``wvl``, ``pretty1``, ``pretty2``, ``lvl1``, ``lvl2``
+        (lower and upper level, CHIANTI's numbers), ``exc`` and ``rec``
         (arrays [line, temperature], erg s^-1 sr^-1 per ion of X and per ion of
         the parent).
         """
@@ -259,6 +260,8 @@ class level_populations:
                 out["wvl"] = wvl[sel]
                 out["pretty1"] = np.asarray(em["pretty1"])[sel]
                 out["pretty2"] = np.asarray(em["pretty2"])[sel]
+                out["lvl1"] = np.asarray(em["lvl1"])[sel]
+                out["lvl2"] = np.asarray(em["lvl2"])[sel]
         for key in ("exc", "rec"):
             out[key] = out[key].reshape(len(out["wvl"]), len(self.temperature))[:, :self.ntemp]
         return out
