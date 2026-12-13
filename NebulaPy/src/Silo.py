@@ -41,8 +41,14 @@ class Silo:
         "myr": unit.Myr,
         "gyr": unit.Gyr,
     }
-    _NESTED_NAME = re.compile(
-        r"_level(?P<level>\d{2})_(?P<instant>.+)\.silo$"
+    # PION snapshot file names, <filebase>[_levelLL]_GGGG.NNNNNNNN.silo:
+    # LL the grid level (only in the old nested-grid layout, one set of files
+    # per level), GGGG the file group (PMPIO; 0000 in serial runs), NNNNNNNN
+    # the step.  Since PION 3.0.0-dev.2 (header 'silo_format' 2) one set of
+    # files holds every level, so nested-grid files have no _levelLL.
+    _FILE_NAME = re.compile(
+        r"^(?P<base>.+?)(?:_level(?P<level>\d{2}))?"
+        r"_(?P<group>\d{4})\.(?P<step>\d+)\.silo$"
     )
 
     @classmethod
@@ -134,20 +140,33 @@ class Silo:
         return coordinate_system, level_count
 
     @classmethod
-    def _nested_index(cls, all_silos):
-        """Index nested files by simulation instant and grid level."""
-        index = {}
+    def _snapshot_index(cls, all_silos, filebase):
+        """Find the snapshots of a run in its file names.
+
+        Returns ``{step: {level: path}}``.  A snapshot in the old nested-grid
+        layout (one set of files per level, ``_levelLL`` in the name) has one
+        file per level; one written by PION 3.0.0-dev.2 or later (or on a
+        uniform grid) has one file, under level None.  A run restarted with a
+        newer PION can have both.  Only file group 0000 is listed: pypion opens
+        a snapshot's other groups from it.
+        """
+        snapshots = {}
         for path in all_silos:
-            match = cls._NESTED_NAME.search(path.name)
-            if match is None:
+            match = cls._FILE_NAME.match(path.name)
+            if (
+                match is None
+                or match.group("base") != filebase
+                or match.group("group") != "0000"
+            ):
                 continue
-            key = (match.group("instant"), int(match.group("level")))
-            if key in index:
-                raise NebulaError(
-                    f"Duplicate silo file for instant {key[0]}, level {key[1]}"
-                )
-            index[key] = path
-        return index
+            step = match.group("step")
+            level = match.group("level")
+            level = None if level is None else int(level)
+            files = snapshots.setdefault(step, {})
+            if level in files or (files and (level is None) != (None in files)):
+                raise NebulaError(f"Duplicate silo files for step {step}")
+            files[level] = path
+        return snapshots
 
     @staticmethod
     def _sample_snapshots(snapshots, out_frequency):
@@ -202,12 +221,16 @@ class Silo:
             and path.suffix == ".silo"
             and path.name.startswith(filename_prefix)
         )
-        if not all_silos:
+        snapshot_files = cls._snapshot_index(all_silos, filebase)
+        if not snapshot_files:
             raise NebulaError(
                 f"No '{filebase}' silo files found in '{root}'"
             )
 
-        coordinate_system, level_count = cls._header_details(all_silos)
+        first = snapshot_files[min(snapshot_files)]
+        coordinate_system, level_count = cls._header_details(
+            [first[None] if None in first else first[min(first)]]
+        )
         logger.info("Batching silo files into time instances")
         logger.info(
             "Grid: %s",
@@ -226,23 +249,30 @@ class Silo:
             out_frequency,
         )
 
-        nested_index = cls._nested_index(all_silos) if level_count > 1 else None
-        if level_count == 1:
-            candidates = [([path], path.name) for path in all_silos]
-        else:
-            level_zero = sorted(
-                (instant, path)
-                for (instant, level), path in nested_index.items()
-                if level == 0
-            )
-            if not level_zero:
+        candidates = []
+        for step in sorted(snapshot_files):
+            files = snapshot_files[step]
+            if None in files:
+                # one set of files for all levels
+                candidates.append(([files[None]], step))
+                continue
+            if level_count == 1:
+                candidates.append(([files[min(files)]], step))
+                continue
+            # old layout: one file per level
+            if 0 not in files:
+                continue
+            missing = [lev for lev in range(level_count) if lev not in files]
+            if missing:
                 raise NebulaError(
-                    "No level-00 silo files found for the nested grid"
+                    f"Missing silo file for level {missing[0]} step {step}"
                 )
-            candidates = [([path], instant) for instant, path in level_zero]
+            candidates.append(([files[lev] for lev in range(level_count)], step))
+        if not candidates:
+            raise NebulaError(f"No complete '{filebase}' snapshots found in '{root}'")
 
         timed_snapshots = [
-            (cls._simulation_time(snapshot, coordinate_system), snapshot, instant)
+            (cls._simulation_time(snapshot[:1], coordinate_system), snapshot, instant)
             for snapshot, instant in candidates
         ]
         timed_snapshots.sort(key=lambda item: item[0])
@@ -270,18 +300,7 @@ class Silo:
 
         selected = cls._sample_snapshots(selected, out_frequency)
 
-        snapshots = []
-        for _, snapshot, instant in selected:
-            if level_count > 1:
-                snapshot = []
-                for level in range(level_count):
-                    level_file = nested_index.get((instant, level))
-                    if level_file is None:
-                        raise NebulaError(
-                            f"Missing silo file for level {level} instant {instant}"
-                        )
-                    snapshot.append(level_file)
-            snapshots.append([str(path) for path in snapshot])
+        snapshots = [[str(path) for path in snapshot] for _, snapshot, _ in selected]
 
         selected_start = selected[0][0] / seconds_per_unit
         selected_finish = selected[-1][0] / seconds_per_unit

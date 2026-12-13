@@ -10,7 +10,8 @@ ChiantiPy==0.15.2
 scipy<1.18
 requests
 matplotlib
-pypion
+# pypion 2.1 reads PION 3.0 snapshots (one set of files for all levels)
+pypion>=2.1
 astropy
 PyNeb
 rich
