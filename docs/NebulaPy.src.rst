@@ -12,6 +12,22 @@ NebulaPy.src.Chianti module
    :undoc-members:
    :show-inheritance:
 
+NebulaPy.src.ChiantiNEI module
+------------------------------
+
+.. automodule:: NebulaPy.src.ChiantiNEI
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+NebulaPy.src.AtomDBNEI module
+-----------------------------
+
+.. automodule:: NebulaPy.src.AtomDBNEI
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 NebulaPy.src.LineEmission module
 --------------------------------
 
