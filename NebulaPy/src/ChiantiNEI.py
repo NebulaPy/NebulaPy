@@ -33,7 +33,9 @@ Differences from ChiantiPy 0.15/0.16 ``populate``:
   ChiantiPy ignores, so it has no recombination into H-like Fe at all.  For
   ``fe_26`` these are Mewe et al. (1982) rates: compared with AtomDB 3.1.3 the
   recombination part of Lyman alpha is within 30% at 2-5e7 K but 2-5 times
-  too large at 1-4e8 K.
+  too large at 1-4e8 K, and the file gives 2p 1/2 and 2p 3/2 the same rate
+  (not 1:2 as their statistical weights), so recombination makes Lyman
+  alpha 2 as strong as alpha 1 (AtomDB: half as strong).
 - The parent population is an input, not the two-ion balance.
 
 As in ChiantiPy: ionisation into excited levels (inner-shell ionisation of the
