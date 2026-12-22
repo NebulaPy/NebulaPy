@@ -518,6 +518,30 @@ class pion():
 
 
     ######################################################################################
+    # get electron temperature
+    ######################################################################################
+    def get_electron_temperature(self, silo_instant):
+        """Return the electron temperature (K), one 2D array per grid level.
+
+        PION's two-temperature model (since 3.0.0-dev.3) stores T_e/T in a
+        tracer named ``Te_T``, with ``Temperature`` the mean temperature of
+        ions and electrons; then T_e = Te_T * Temperature.  Without that
+        tracer T_e is ``Temperature``.
+        """
+        temperature = self.get_parameter('Temperature', silo_instant)
+        header_data = OpenData(self.silo_set[0])
+        header_data.db.SetDir('/header')
+        ntracers = int(header_data.db.GetVar('num_tracer'))
+        names = [header_data.db.GetVar(f'Tracer{i:03}')[0] for i in range(ntracers)]
+        header_data.close()
+        if 'Te_T' not in names:
+            return temperature
+        te_t = self.get_parameter(f"Tr{names.index('Te_T'):03}_Te_T", silo_instant)
+        if self.geometry_container['coordinate_sys'] == 'spherical':
+            return temperature * te_t
+        return [t * r for t, r in zip(temperature, te_t)]
+
+    ######################################################################################
     # get velocity magnitude
     ######################################################################################
     def get_velocity_magnitude(self, silo_instant):
